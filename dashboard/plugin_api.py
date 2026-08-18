@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -33,7 +34,7 @@ def _api_key() -> str | None:
         return key
     # Fallback: read the secrets file directly (gateway may not export it).
     try:
-        home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+        home = _hermes_home()
         env_file = home / ".env"
         if env_file.is_file():
             for line in env_file.read_text(encoding="utf-8").splitlines():
@@ -43,6 +44,23 @@ def _api_key() -> str | None:
     except Exception:
         pass
     return None
+
+
+def _hermes_home() -> Path:
+    """Platform-aware Hermes home (Windows uses %LOCALAPPDATA%\\hermes)."""
+    try:
+        from hermes_constants import get_hermes_home
+        return get_hermes_home()
+    except Exception:
+        pass
+    val = os.environ.get("HERMES_HOME", "").strip()
+    if val:
+        return Path(val)
+    if sys.platform == "win32":
+        local_appdata = os.environ.get("LOCALAPPDATA", "").strip()
+        base = Path(local_appdata) if local_appdata else Path.home() / "AppData" / "Local"
+        return base / "hermes"
+    return Path.home() / ".hermes"
 
 
 @router.get("/balance")
